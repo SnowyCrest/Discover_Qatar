@@ -20,7 +20,7 @@ const categories = [
   {
     id: 'rulers',
     name: 'Rulers of Qatar',
-    image: 'https://visitqatar.com/content/dam/visitqatar/about-qatar/history-of-qatar-sheikh-faisal-bin-qassim-al-thani-museum.jpg/_jcr_content/renditions/medium-1280px.jpeg',
+    image: 'https://media.cnn.com/api/v1/images/stellar/prod/190328105124-national-museum-qatar-10.jpg?q=w_2255,h_1501,x_0,y_0,c_fill',
   },
   {
     id: 'time-periods',

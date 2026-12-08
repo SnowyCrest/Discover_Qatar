@@ -1,0 +1,235 @@
+/* Home page layout. Loaded after index.css, so these rules win where they overlap. */
+
+/* Nothing on the home page should scroll sideways. */
+.page-container.home {
+  overflow-x: hidden;
+}
+
+.home-article {
+  padding: 1rem 0 0;
+}
+
+.home-title {
+  color: #000;
+  font-size: clamp(2.4rem, 6vw, 4rem);
+  text-align: center;
+  margin: 0 0 clamp(2rem, 5vw, 5rem);
+}
+
+/* About rows: text beside a photo card, stacked on small screens */
+.about {
+  display: flex;
+  flex-direction: column;
+  gap: clamp(2.5rem, 6vw, 5rem);
+  max-width: 1400px;
+  margin: 0 auto;
+  padding: 0 2rem;
+}
+
+.about-row {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(2rem, 5vw, 6rem);
+  align-items: center;
+}
+
+.home-article .about-text p {
+  color: #575654;
+  font-size: clamp(1rem, 1.6vw, 1.4rem);
+  font-weight: normal;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.about-media {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  max-height: 600px;
+}
+
+/* The card fills its frame; the frame decides the size. */
+.about-media > .card.card {
+  aspect-ratio: auto;
+  min-height: 0;
+}
+
+.home-intro {
+  max-width: 40rem;
+  margin: clamp(4rem, 9vw, 7rem) auto 2rem;
+  padding: 0 1.25rem;
+  text-align: center;
+}
+
+.home-article .home-intro h2 {
+  color: #000;
+  font-size: clamp(1.8rem, 4vw, 2.6rem);
+  line-height: 1.2;
+  margin: 0 0 0.75rem;
+}
+
+.home-article .home-intro p {
+  color: #575654;
+  font-size: clamp(1rem, 1.6vw, 1.2rem);
+  margin: 0;
+}
+
+/* "So much more to explore" with the cube slider */
+.home .slider-section {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: clamp(2rem, 6vw, 8rem);
+  max-width: 1300px;
+  margin: 0 auto;
+  padding: clamp(3rem, 8vw, 6rem) clamp(1.25rem, 5vw, 4rem);
+  overflow-x: clip;
+}
+
+.home .slider-section .swiper {
+  width: min(520px, 100%);
+  height: auto;
+  aspect-ratio: 26 / 25;
+  max-height: 500px;
+}
+
+/* ---------------- Tablet ---------------- */
+@media (max-width: 930px) {
+  .home .slider-section {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto;
+    gap: 2.5rem;
+  }
+
+  .home .slider-section .swiper {
+    width: min(400px, 100%);
+    aspect-ratio: 4 / 5;
+  }
+}
+
+@media (max-width: 860px) {
+  .about {
+    padding: 0 1.25rem;
+  }
+
+  .about-row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 1.25rem;
+  }
+
+  /* On phones the photo always comes before its text */
+  .about-row .about-media {
+    order: -1;
+    aspect-ratio: 4 / 3;
+  }
+}
+
+/* ---------------- Phones ---------------- */
+@media (max-width: 768px) {
+  .home .hero {
+    height: 100vh;
+    height: 100svh;
+    min-height: 540px;
+    padding: 0.75rem 1.25rem 1.25rem;
+  }
+
+  .home #header {
+    padding: 0.5rem 0;
+  }
+
+  .home #logo {
+    font-size: 1.6rem;
+  }
+
+  .home .header-buttons .button {
+    min-width: 0;
+    font-size: 1rem;
+    padding: 0.5em 0.25em;
+  }
+
+  .home .hero-title {
+    max-width: none;
+    margin-top: 0;
+    font-size: clamp(2.2rem, 10.5vw, 3.4rem);
+    line-height: 1.1;
+  }
+
+  /* Blinking cursor sized to the text instead of a fixed 65px */
+  .home .hero-title .typewriter::before {
+    height: 0.9em;
+    width: 3px;
+    right: -6px;
+  }
+
+  .home .hero .hero-temperature {
+    position: relative;
+    bottom: auto;
+    right: auto;
+    align-self: flex-start;
+    flex-direction: row;
+    gap: 10px;
+    padding: 8px 14px;
+    font-size: 1.1rem;
+  }
+
+  .home .hero-temperature .weather-label {
+    font-size: 0.75rem;
+    margin: 0;
+  }
+
+  .home .hero-footer {
+    gap: 0.75rem;
+    margin-bottom: 0.5rem;
+  }
+
+  .home .hero-footer .button {
+    width: 100%;
+    min-width: 0;
+    font-size: 1.1rem;
+    padding: 0.8em 1em;
+  }
+
+  /* Decorative corner marks crowd the heading on small screens */
+  .home .corner-decorations {
+    display: none;
+  }
+
+  .home .slider-section .content h1 {
+    font-size: clamp(1.8rem, 8vw, 2.4rem);
+  }
+
+  /* Footer */
+  .home .main-footer {
+    padding: 3rem 0;
+    min-height: 0;
+  }
+
+  .home .footer-content {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 2rem;
+    padding: 0 1.25rem;
+  }
+
+  .home .footer-left h2 {
+    font-size: clamp(2.4rem, 12vw, 4rem);
+    line-height: 1.05;
+    margin-bottom: 1rem;
+  }
+
+  .home .creators {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0.5rem;
+    font-size: 1.05rem;
+  }
+
+  .home .creator-links {
+    flex-wrap: wrap;
+    gap: 0.5rem 1rem;
+  }
+}
+
+@media (max-width: 470px) {
+  .home .slider-section .swiper {
+    width: min(320px, 100%);
+  }
+}
