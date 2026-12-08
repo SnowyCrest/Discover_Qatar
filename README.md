@@ -13,7 +13,7 @@ Built by Anas Timeridjine (SnowyCrest) and Ashish Dhakal (found-sec).
 3. ⛅ A weather widget displaying Qatar's weather forecast
 4. ❔ Multiple quizzes with timers and score functionality for users to test their knowledge on Qatar
 5. 📄 Reviews page where users can read and share experiences of Qatar's landmarks, add photos and comment on each other's reviews. Stored in Supabase; without Supabase keys it shows the sample reviews in `src/data/reviews.json`.
-6. 📅 Events from the [Qatar Open Data portal](https://www.data.gov.qa/explore/dataset/event-and-webinars/) on the home page.
+6. 📅 Upcoming events in Doha on the home page, from Google Events via [SerpApi](https://serpapi.com/google-events-api).
 
 <table>
   <tr>
@@ -89,3 +89,11 @@ VITE_SUPABASE_ANON_KEY=your-anon-key
 5. Redeploy on Vercel so the new variables are built in.
 
 Visitors can read and post reviews and comments but cannot edit or delete them. Remove unwanted posts from the Supabase **Table Editor**.
+
+## Events (SerpApi)
+
+The home page events come from `api/events.js`, a Vercel serverless function that calls SerpApi's Google Events API and caches the result for 12 hours (about two searches a day).
+
+1. Get an API key at [serpapi.com](https://serpapi.com/manage-api-key).
+2. Add `SERPAPI_KEY` on Vercel under **Project Settings > Environment Variables** (no `VITE_` prefix, so the key is never sent to the browser), then redeploy.
+3. For local development, put `SERPAPI_KEY=...` in `.env`; `npm run dev` serves `/api/events` too.

@@ -239,7 +239,7 @@ const Homepage = ({ onMapClick, onQuizClick, onFeedbackClick }) => {
         <FadeInWhenVisible>
           <div className="home-intro">
             <h2>What's happening in Qatar</h2>
-            <p>Events and workshops listed on Qatar's national open data portal.</p>
+            <p>Concerts, exhibitions, festivals and more coming up in Doha.</p>
           </div>
         </FadeInWhenVisible>
 
