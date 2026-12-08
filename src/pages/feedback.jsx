@@ -1,330 +1,453 @@
-import  { useState, useEffect } from "react"
+import { useEffect, useMemo, useRef, useState } from "react"
+import { createPortal } from "react-dom"
 import PropTypes from "prop-types"
-import { createClient } from "@supabase/supabase-js"
-import RatingCard from "../components/RatingCard"
-import "../styles/feedback.css"
-import "../index.css"
+import seed from "../data/reviews.json"
+import "../styles/reviews.css"
 
-// Initialize Supabase client
-const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-const supabaseKey = import.meta.env.VITE_SUPABASE_KEY;
-const supabase = createClient(supabaseUrl, supabaseKey);
+// Reviews come from src/data/reviews.json. Anything a visitor adds (reviews or
+// comments) is kept in this browser's localStorage, so it survives a reload but
+// is not shared with other visitors.
+const STORAGE_KEY = "dq-reviews-v1"
+const MAX_IMAGES = 4
 
-const ExperienceForm = ({ onBackClick }) => {
-  const [feedbackScore, setFeedbackScore] = useState(0)
-  const [isFormVisible, setIsFormVisible] = useState(true)
-  const [landmarkTitle, setLandmarkTitle] = useState("")
-  const [description, setDescription] = useState("")
-  const [images, setImages] = useState([])
-  const [feedbackList, setFeedbackList] = useState([])
-  const [selectedFeedback, setSelectedFeedback] = useState(null)
-  const [selectedImageIndex, setSelectedImageIndex] = useState(0)
-  const [newComment, setNewComment] = useState("")
-  const [isLoading, setIsLoading] = useState(true)
-  const [error, setError] = useState(null)
-
-  const handleBack = (e) => {
-    e.preventDefault()
-    onBackClick()
+const loadLocal = () => {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    const parsed = raw ? JSON.parse(raw) : null
+    return { reviews: parsed?.reviews ?? [], comments: parsed?.comments ?? {} }
+  } catch {
+    return { reviews: [], comments: {} }
   }
+}
 
-  useEffect(() => {
-    fetchFeedback()
-  }, [])
-
-  const fetchFeedback = async () => {
-    try {
-      setIsLoading(true)
-      const { data, error } = await supabase
-        .from("feedback")
-        .select("*, comments(*)")
-        .order("created_at", { ascending: false })
-
-      if (error) throw error
-      setFeedbackList(data)
-    } catch (error) {
-      console.error("Error fetching feedback:", error)
-      setError("Failed to load feedback. Please try again later.")
-    } finally {
-      setIsLoading(false)
-    }
+const saveLocal = (data) => {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
+    return true
+  } catch {
+    return false // storage full or blocked: keep the change in memory only
   }
+}
 
-  const handleImageUpload = (event) => {
-    const files = event.target.files
-    const newImages = []
-    for (let i = 0; i < files.length; i++) {
-      const reader = new FileReader()
-      reader.onloadend = () => {
-        newImages.push(reader.result)
-        if (newImages.length === files.length) {
-          setImages(newImages)
-        }
+const formatDate = (iso) =>
+  new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
+
+const today = () => new Date().toISOString().slice(0, 10)
+const newId = (prefix) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
+
+// Shrink uploads before storing them so a few photos fit in localStorage.
+const resizeImage = (file, maxSide = 1000) =>
+  new Promise((resolve, reject) => {
+    const reader = new FileReader()
+    reader.onerror = reject
+    reader.onload = () => {
+      const img = new Image()
+      img.onerror = reject
+      img.onload = () => {
+        const scale = Math.min(1, maxSide / Math.max(img.width, img.height))
+        const canvas = document.createElement("canvas")
+        canvas.width = Math.round(img.width * scale)
+        canvas.height = Math.round(img.height * scale)
+        canvas.getContext("2d").drawImage(img, 0, 0, canvas.width, canvas.height)
+        resolve(canvas.toDataURL("image/jpeg", 0.8))
       }
-      reader.readAsDataURL(files[i])
+      img.src = reader.result
     }
-  }
+    reader.readAsDataURL(file)
+  })
 
-  const handleSubmit = async () => {
-    try {
-      setIsLoading(true)
-      const newFeedback = {
-        score: feedbackScore,
-        title: landmarkTitle,
-        description: description,
-        images: images,
-      }
+const Stars = ({ value, size = "md" }) => (
+  <span className={`rv-stars rv-stars--${size}`} role="img" aria-label={`${value} out of 5 stars`}>
+    {[1, 2, 3, 4, 5].map((n) => (
+      <span key={n} aria-hidden="true" className={n <= value ? "is-on" : ""}>★</span>
+    ))}
+  </span>
+)
+Stars.propTypes = { value: PropTypes.number.isRequired, size: PropTypes.string }
 
-      const { data, error } = await supabase.from("feedback").insert([newFeedback]).select()
-
-      if (error) throw error
-
-      const newFeedbackWithComments = { ...data[0], comments: [] }
-      setFeedbackList((prevList) => [newFeedbackWithComments, ...prevList])
-      setLandmarkTitle("")
-      setDescription("")
-      setImages([])
-      setFeedbackScore(0)
-      setIsFormVisible(false)
-    } catch (error) {
-      console.error("Error submitting feedback:", error)
-      setError("Failed to submit feedback. Please try again.")
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const handleAddComment = async () => {
-    if (!newComment.trim()) return
-
-    const feedbackId = selectedFeedback.id
-
-    try {
-      setIsLoading(true)
-      const { data, error } = await supabase
-        .from("comments")
-        .insert([{ feedback_id: feedbackId, content: newComment }])
-        .select()
-
-      if (error) throw error
-
-      const updatedFeedbackList = feedbackList.map((feedback) => {
-        if (feedback.id === feedbackId) {
-          return {
-            ...feedback,
-            comments: [...feedback.comments, data[0]],
-          }
-        }
-        return feedback
-      })
-
-      setFeedbackList(updatedFeedbackList)
-      setSelectedFeedback({
-        ...selectedFeedback,
-        comments: [...selectedFeedback.comments, data[0]],
-      })
-      setNewComment("")
-    } catch (error) {
-      console.error("Error adding comment:", error)
-      setError("Failed to add comment. Please try again.")
-    } finally {
-      setIsLoading(false)
-    }
-  }
-
-  const handleImageNavigation = (direction) => {
-    const imageElement = document.querySelector(".carousel-image")
-    imageElement.style.opacity = "0"
-    imageElement.style.transform = `translateX(${direction * 20}px)`
-
-    setTimeout(() => {
-      const newIndex =
-        (selectedImageIndex + direction + selectedFeedback.images.length) % selectedFeedback.images.length
-      setSelectedImageIndex(newIndex)
-
-      setTimeout(() => {
-        imageElement.style.opacity = "1"
-        imageElement.style.transform = "translateX(0)"
-      }, 50)
-    }, 300)
-  }
-
-  const handleCloseForm = () => {
-    setIsFormVisible(false)
-  }
-
-  if (isLoading && !feedbackList.length) {
-    return (
-      <div className="page-container feedback-page">
-        <div className="popup-overlay">
-          <div className="popup-container">
-            <div className="rating-card skeleton">
-              <div className="rating-card__front">
-                <div className="skeleton-img pulse"></div>
-                <div className="skeleton-title pulse"></div>
-                <div className="skeleton-text pulse"></div>
-                <div className="skeleton-ratings">
-                  {[1, 2, 3, 4, 5].map(n => (
-                    <div key={n} className="skeleton-circle pulse"></div>
-                  ))}
-                </div>
-                <div className="skeleton-input pulse"></div>
-                <div className="skeleton-textarea pulse"></div>
-                <div className="skeleton-button pulse"></div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (isLoading && !feedbackList.length) {
-    return <div className="loading">Loading...</div>
-  }
-
-  if (error) {
-    return <div className="error">Error: {error}</div>
-  }
-
+const StarInput = ({ value, onChange }) => {
+  const [hover, setHover] = useState(0)
+  const labels = ["", "Poor", "Fair", "Good", "Very good", "Excellent"]
+  const shown = hover || value
   return (
-    <div className="page-container feedback-page">
-      <div>
-        <a href="#" onClick={handleBack} className="back-button">
-          ← Back to Home
-        </a>
+    <div className="rv-starinput">
+      <div role="radiogroup" aria-label="Rating" onMouseLeave={() => setHover(0)}>
+        {[1, 2, 3, 4, 5].map((n) => (
+          <button
+            key={n}
+            type="button"
+            role="radio"
+            aria-checked={value === n}
+            aria-label={`${n} star${n > 1 ? "s" : ""}`}
+            className={n <= shown ? "is-on" : ""}
+            onMouseEnter={() => setHover(n)}
+            onClick={() => onChange(n)}
+          >
+            ★
+          </button>
+        ))}
       </div>
-      {isFormVisible && (
-        <div className="popup-overlay">
-          <div className="popup-container">
-            <RatingCard
-              feedbackScore={feedbackScore}
-              onScoreChange={setFeedbackScore}
-              landmarkTitle={landmarkTitle}
-              onTitleChange={setLandmarkTitle}
-              description={description}
-              onDescriptionChange={setDescription}
-              onImageUpload={handleImageUpload}
-              images={images}
-              onSubmit={handleSubmit}
-              onClose={handleCloseForm}
-            />
-          </div>
-        </div>
-      )}
-      {!isFormVisible && (
-        <div className="content-container">
-          <div className="feedback-grid">
-            {feedbackList.map((feedback) => (
-              <div
-                key={feedback.id}
-                className="feedback-item"
-                onClick={() => {
-                  setSelectedFeedback(feedback)
-                  setSelectedImageIndex(0)
-                }}
-              >
-                <p className="stars">
-                  {"★".repeat(feedback.score)}
-                  {"☆".repeat(5 - feedback.score)}
-                </p>
-                <p className="landmark-title">{feedback.title}</p>
-                <p className="description">{feedback.description}</p>
-                {feedback.images && feedback.images.length > 0 && (
-                  <img src={feedback.images[0] || "/placeholder.svg"} alt="feedback" className="feedback-image" />
-                )}
-              </div>
-            ))}
-          </div>
-          {selectedFeedback && (
-            <div className="selected-feedback">
-              <h2>{selectedFeedback.title}</h2>
-              <button className="close-button" onClick={() => setSelectedFeedback(null)}>
-                <svg
-                  xmlns="http://www.w3.org/2000/svg"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                >
-                  <line x1="18" y1="6" x2="6" y2="18"></line>
-                  <line x1="6" y1="6" x2="18" y2="18"></line>
-                </svg>
-              </button>
-              <p className="stars">
-                {"★".repeat(selectedFeedback.score)}
-                {"☆".repeat(5 - selectedFeedback.score)}
-              </p>
-              <p className="description">{selectedFeedback.description}</p>
-              {selectedFeedback.images && selectedFeedback.images.length > 0 && (
-                <div className="image-carousel">
-                  <img
-                    src={selectedFeedback.images[selectedImageIndex] || "/placeholder.svg"}
-                    alt="Feedback"
-                    className="carousel-image"
-                  />
-                  <div className="carousel-controls">
-                    <button onClick={() => handleImageNavigation(-1)} className="carousel-button prev">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-
-                      </svg>
-                    </button>
-                    <button onClick={() => handleImageNavigation(1)} className="carousel-button next">
-                      <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        strokeWidth="2"
-                        strokeLinecap="round"
-                        strokeLinejoin="round"
-                      >
-
-                      </svg>
-                    </button>
-                  </div>
-                </div>
-              )}
-              <div className="comments-section">
-                <h3>Comments:</h3>
-                <div className="comments-list">
-                  {selectedFeedback.comments.map((comment, index) => (
-                    <div key={index} className="comment-item">
-                      {comment.content}
-                    </div>
-                  ))}
-                </div>
-                <div className="add-comment">
-                  <textarea
-                    value={newComment}
-                    onChange={(e) => setNewComment(e.target.value)}
-                    placeholder="Add a comment"
-                  ></textarea>
-                  <button onClick={handleAddComment} disabled={isLoading}>
-                    {isLoading ? "Submitting..." : "Submit Comment"}
-                  </button>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      )}
+      <span className="rv-starinput__label">{shown ? labels[shown] : "Tap a star"}</span>
     </div>
   )
 }
-ExperienceForm.propTypes = {
+StarInput.propTypes = { value: PropTypes.number.isRequired, onChange: PropTypes.func.isRequired }
+
+// Shared shell for the review drawer and the write-a-review sheet.
+const Overlay = ({ label, onClose, variant, children }) => {
+  const panelRef = useRef(null)
+  const closeRef = useRef(onClose)
+  closeRef.current = onClose
+
+  useEffect(() => {
+    const onKey = (e) => e.key === "Escape" && closeRef.current()
+    document.addEventListener("keydown", onKey)
+    const previous = document.activeElement
+    panelRef.current?.focus()
+    return () => {
+      document.removeEventListener("keydown", onKey)
+      previous?.focus?.()
+    }
+  }, [])
+
+  // Portal to <body>: the page wrapper is transformed, which would break position: fixed.
+  return createPortal(
+    <div className="rv-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div
+        ref={panelRef}
+        className={`rv-panel rv-panel--${variant}`}
+        role="dialog"
+        aria-modal="true"
+        aria-label={label}
+        tabIndex={-1}
+      >
+        <button type="button" className="rv-close" onClick={onClose} aria-label="Close">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+        </button>
+        {children}
+      </div>
+    </div>,
+    document.body
+  )
+}
+Overlay.propTypes = {
+  label: PropTypes.string.isRequired,
+  onClose: PropTypes.func.isRequired,
+  variant: PropTypes.oneOf(["drawer", "sheet"]).isRequired,
+  children: PropTypes.node,
+}
+
+const ReviewCard = ({ review, onOpen }) => (
+  <article className="rv-card">
+    <button type="button" className="rv-card__hit" onClick={onOpen} aria-label={`Read ${review.author}'s review of ${review.landmark}`} />
+    {review.images[0] && (
+      <img
+        className="rv-card__img"
+        src={review.images[0]}
+        alt=""
+        loading="lazy"
+        onError={(e) => (e.currentTarget.style.display = "none")}
+      />
+    )}
+    <div className="rv-card__body">
+      <h3 className="rv-card__place">{review.landmark}</h3>
+      <div className="rv-card__meta">
+        <Stars value={review.rating} />
+        <time dateTime={review.date}>{formatDate(review.date)}</time>
+      </div>
+      <p className="rv-card__text">{review.text}</p>
+      <div className="rv-card__foot">
+        <span>{review.author}</span>
+        <span>
+          {review.comments.length === 0
+            ? "No comments yet"
+            : `${review.comments.length} comment${review.comments.length > 1 ? "s" : ""}`}
+          {review.images.length > 1 && `, ${review.images.length} photos`}
+        </span>
+      </div>
+    </div>
+  </article>
+)
+ReviewCard.propTypes = { review: PropTypes.object.isRequired, onOpen: PropTypes.func.isRequired }
+
+const ReviewDrawer = ({ review, onClose, onAddComment }) => {
+  const [index, setIndex] = useState(0)
+  const [name, setName] = useState("")
+  const [text, setText] = useState("")
+  const count = review.images.length
+
+  const submit = (e) => {
+    e.preventDefault()
+    if (!text.trim()) return
+    onAddComment(review.id, { author: name.trim() || "Guest", text: text.trim() })
+    setText("")
+  }
+
+  return (
+    <Overlay label={`${review.landmark} review`} onClose={onClose} variant="drawer">
+      {count > 0 && (
+        <div className="rv-gallery">
+          <img key={index} src={review.images[index]} alt={`Photo ${index + 1} of ${count} from ${review.landmark}`} onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+          {count > 1 && (
+            <>
+              <button type="button" className="rv-gallery__nav rv-gallery__nav--prev" aria-label="Previous photo" onClick={() => setIndex((index - 1 + count) % count)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+              </button>
+              <button type="button" className="rv-gallery__nav rv-gallery__nav--next" aria-label="Next photo" onClick={() => setIndex((index + 1) % count)}>
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" /></svg>
+              </button>
+              <span className="rv-gallery__count">{index + 1} / {count}</span>
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="rv-drawer__body">
+        <h2 className="rv-drawer__place">{review.landmark}</h2>
+        <div className="rv-card__meta">
+          <Stars value={review.rating} size="lg" />
+          <span>{review.author}, {formatDate(review.date)}</span>
+        </div>
+        <p className="rv-drawer__text">{review.text}</p>
+
+        <section className="rv-comments" aria-label="Comments">
+          <h3>{review.comments.length ? `Comments (${review.comments.length})` : "Comments"}</h3>
+          {review.comments.length === 0 ? (
+            <p className="rv-empty-note">No comments yet. Ask a question or add a tip.</p>
+          ) : (
+            <ul>
+              {review.comments.map((c) => (
+                <li key={c.id}>
+                  <div className="rv-comment__head">
+                    <strong>{c.author}</strong>
+                    <time dateTime={c.date}>{formatDate(c.date)}</time>
+                  </div>
+                  <p>{c.text}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+
+          <form className="rv-comment-form" onSubmit={submit}>
+            <label className="rv-visually-hidden" htmlFor="rv-comment-name">Your name</label>
+            <input id="rv-comment-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name (optional)" maxLength={40} />
+            <label className="rv-visually-hidden" htmlFor="rv-comment-text">Comment</label>
+            <textarea id="rv-comment-text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment" rows={3} maxLength={500} />
+            <button type="submit" className="rv-btn rv-btn--primary" disabled={!text.trim()}>Post comment</button>
+          </form>
+        </section>
+      </div>
+    </Overlay>
+  )
+}
+ReviewDrawer.propTypes = {
+  review: PropTypes.object.isRequired,
+  onClose: PropTypes.func.isRequired,
+  onAddComment: PropTypes.func.isRequired,
+}
+
+const ReviewForm = ({ landmarks, onClose, onSubmit }) => {
+  const [rating, setRating] = useState(0)
+  const [landmark, setLandmark] = useState("")
+  const [author, setAuthor] = useState("")
+  const [text, setText] = useState("")
+  const [images, setImages] = useState([])
+  const [error, setError] = useState("")
+
+  const addImages = async (e) => {
+    const files = Array.from(e.target.files || []).slice(0, MAX_IMAGES - images.length)
+    e.target.value = ""
+    try {
+      const resized = await Promise.all(files.map((f) => resizeImage(f)))
+      setImages((prev) => [...prev, ...resized])
+    } catch {
+      setError("One of those files couldn't be read. Try a JPG or PNG.")
+    }
+  }
+
+  const submit = (e) => {
+    e.preventDefault()
+    if (!rating) return setError("Choose a star rating.")
+    if (!landmark) return setError("Choose the place you visited.")
+    if (text.trim().length < 20) return setError("Write at least 20 characters so others get a feel for the place.")
+    onSubmit({ rating, landmark, author: author.trim() || "Guest", text: text.trim(), images })
+  }
+
+  return (
+    <Overlay label="Write a review" onClose={onClose} variant="sheet">
+      <form className="rv-form" onSubmit={submit} noValidate>
+        <h2>Write a review</h2>
+        <p className="rv-form__lede">Share what you&apos;d tell a friend before they go.</p>
+
+        <div className="rv-field">
+          <span className="rv-field__label">Your rating</span>
+          <StarInput value={rating} onChange={(n) => { setRating(n); setError("") }} />
+        </div>
+
+        <div className="rv-field">
+          <label className="rv-field__label" htmlFor="rv-landmark">Place</label>
+          <select id="rv-landmark" value={landmark} onChange={(e) => { setLandmark(e.target.value); setError("") }}>
+            <option value="">Choose a place</option>
+            {landmarks.map((l) => <option key={l} value={l}>{l}</option>)}
+          </select>
+        </div>
+
+        <div className="rv-field">
+          <label className="rv-field__label" htmlFor="rv-author">Your name</label>
+          <input id="rv-author" value={author} onChange={(e) => setAuthor(e.target.value)} placeholder="Shown on your review (optional)" maxLength={40} />
+        </div>
+
+        <div className="rv-field">
+          <label className="rv-field__label" htmlFor="rv-text">Your review</label>
+          <textarea id="rv-text" value={text} onChange={(e) => { setText(e.target.value); setError("") }} rows={5} maxLength={1200} placeholder="What stood out? Any tips on timing, tickets or getting there?" />
+        </div>
+
+        <div className="rv-field">
+          <span className="rv-field__label">Photos <span className="rv-field__hint">up to {MAX_IMAGES}</span></span>
+          <div className="rv-uploads">
+            {images.map((src, i) => (
+              <div key={i} className="rv-uploads__thumb">
+                <img src={src} alt={`Upload ${i + 1}`} />
+                <button type="button" aria-label={`Remove photo ${i + 1}`} onClick={() => setImages(images.filter((_, j) => j !== i))}>×</button>
+              </div>
+            ))}
+            {images.length < MAX_IMAGES && (
+              <label className="rv-uploads__add">
+                <input type="file" accept="image/*" multiple onChange={addImages} />
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
+                <span>Add photos</span>
+              </label>
+            )}
+          </div>
+        </div>
+
+        {error && <p className="rv-form__error" role="alert">{error}</p>}
+
+        <div className="rv-form__actions">
+          <button type="button" className="rv-btn rv-btn--ghost" onClick={onClose}>Cancel</button>
+          <button type="submit" className="rv-btn rv-btn--primary">Post review</button>
+        </div>
+      </form>
+    </Overlay>
+  )
+}
+ReviewForm.propTypes = {
+  landmarks: PropTypes.arrayOf(PropTypes.string).isRequired,
+  onClose: PropTypes.func.isRequired,
+  onSubmit: PropTypes.func.isRequired,
+}
+
+const Reviews = ({ onBackClick }) => {
+  const [local, setLocal] = useState(loadLocal)
+  const [filter, setFilter] = useState("all")
+  const [sort, setSort] = useState("newest")
+  const [openId, setOpenId] = useState(null)
+  const [isWriting, setIsWriting] = useState(false)
+  const [notice, setNotice] = useState("")
+
+  const update = (next) => {
+    setLocal(next)
+    if (!saveLocal(next)) setNotice("Your browser storage is full, so this will disappear when you reload.")
+  }
+
+  const reviews = useMemo(() => {
+    return [...local.reviews, ...seed.reviews].map((r) => ({
+      ...r,
+      comments: [...r.comments, ...(local.comments[r.id] ?? [])],
+    }))
+  }, [local])
+
+  const visible = useMemo(() => {
+    const list = filter === "all" ? reviews : reviews.filter((r) => r.landmark === filter)
+    return [...list].sort((a, b) =>
+      sort === "highest" ? b.rating - a.rating || b.date.localeCompare(a.date) : b.date.localeCompare(a.date)
+    )
+  }, [reviews, filter, sort])
+
+  const average = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0
+  const reviewed = seed.landmarks.filter((l) => reviews.some((r) => r.landmark === l))
+  const openReview = reviews.find((r) => r.id === openId)
+
+  const addReview = (data) => {
+    const review = { id: newId("u"), date: today(), comments: [], ...data }
+    update({ ...local, reviews: [review, ...local.reviews] })
+    setIsWriting(false)
+    setFilter("all")
+    setSort("newest")
+    setOpenId(review.id)
+  }
+
+  const addComment = (reviewId, data) => {
+    const comment = { id: newId("c"), date: today(), ...data }
+    update({
+      ...local,
+      comments: { ...local.comments, [reviewId]: [...(local.comments[reviewId] ?? []), comment] },
+    })
+  }
+
+  return (
+    <div className="page-container rv-page">
+      <header className="rv-hero">
+        <div className="rv-hero__inner">
+          <a href="#" className="rv-back" onClick={(e) => { e.preventDefault(); onBackClick() }}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
+            Home
+          </a>
+          <div className="rv-hero__row">
+            <div>
+              <h1>Visitor reviews</h1>
+              <p className="rv-hero__summary">
+                <span className="rv-hero__score">{average.toFixed(1)}</span>
+                <Stars value={Math.round(average)} />
+                <span>from {reviews.length} reviews of {reviewed.length} places in Qatar</span>
+              </p>
+            </div>
+            <button type="button" className="rv-btn rv-btn--light" onClick={() => setIsWriting(true)}>
+              Write a review
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <main className="rv-main">
+        <div className="rv-toolbar">
+          <div className="rv-chips" role="group" aria-label="Filter by place">
+            <button type="button" aria-pressed={filter === "all"} onClick={() => setFilter("all")}>All places</button>
+            {reviewed.map((l) => (
+              <button key={l} type="button" aria-pressed={filter === l} onClick={() => setFilter(l)}>{l}</button>
+            ))}
+          </div>
+          <label className="rv-sort">
+            <span>Sort</span>
+            <select value={sort} onChange={(e) => setSort(e.target.value)}>
+              <option value="newest">Newest</option>
+              <option value="highest">Highest rated</option>
+            </select>
+          </label>
+        </div>
+
+        {notice && <p className="rv-notice" role="status">{notice}</p>}
+
+        {visible.length === 0 ? (
+          <div className="rv-empty">
+            <p>No reviews for {filter} yet.</p>
+            <button type="button" className="rv-btn rv-btn--primary" onClick={() => setIsWriting(true)}>Be the first to review it</button>
+          </div>
+        ) : (
+          <div className="rv-grid">
+            {visible.map((r) => <ReviewCard key={r.id} review={r} onOpen={() => setOpenId(r.id)} />)}
+          </div>
+        )}
+      </main>
+
+      {openReview && <ReviewDrawer key={openReview.id} review={openReview} onClose={() => setOpenId(null)} onAddComment={addComment} />}
+      {isWriting && <ReviewForm landmarks={seed.landmarks} onClose={() => setIsWriting(false)} onSubmit={addReview} />}
+    </div>
+  )
+}
+
+Reviews.propTypes = {
   onBackClick: PropTypes.func.isRequired,
 }
 
-export default ExperienceForm
-
+export default Reviews
