@@ -1,109 +1,139 @@
 import { useEffect, useState } from 'react';
-import fallback from '../data/events-fallback.json';
-import { handleImageError } from '../lib/images';
+import PropTypes from 'prop-types';
+import { handleImageError, FALLBACK_IMAGE } from '../lib/images';
 import './Events.css';
 
-// Qatar Open Data portal, "Event and Webinars" dataset (Explore API v2.1, CORS enabled).
-const API_URL =
-  'https://www.data.gov.qa/api/explore/v2.1/catalog/datasets/event-and-webinars/records?limit=20&order_by=date%20desc';
-// The dataset stores only a file name in `image`; the portal serves the files from here.
-const IMAGE_BASE = 'https://www.data.gov.qa/assets/theme_image/';
+// Served by api/events.js (SerpApi Google Events, cached for 12 hours on Vercel).
+const API_URL = '/api/events';
+const CALENDAR_URL = 'https://visitqatar.com/intl-en/events-calendar';
 
-// Names look like "Driving Collaboration ,Qatar's Entity Engagement Plan..." — split into title and subtitle.
-const splitName = (name = '') => {
-  const [title, ...rest] = name.split(/\s*,\s*/);
-  return { title: title.trim(), subtitle: rest.join(', ').trim() };
+// SerpApi gives start dates like "Dec 14".
+const splitDate = (startDate) => {
+  const [month, day] = (startDate || '').split(' ');
+  return month && day ? { month, day } : null;
 };
 
-const toEvent = (r, i) => ({
-  id: `${r.date}-${i}`,
-  ...splitName(r.name),
-  type: r.type,
-  description: r.description,
-  location: r.localisation,
-  date: r.date,
-  image: r.image ? (r.image.startsWith('http') ? r.image : IMAGE_BASE + r.image) : null,
-  link: r.link,
-});
+const SkeletonCard = () => (
+  <li className="event-card event-card--skeleton" aria-hidden="true">
+    <div className="event-card__media" />
+    <div className="event-card__body">
+      <span className="event-skel event-skel--title" />
+      <span className="event-skel" />
+      <span className="event-skel event-skel--short" />
+    </div>
+  </li>
+);
 
-const sortByDate = (list) => [...list].sort((a, b) => (b.date || '').localeCompare(a.date || ''));
+const EventCard = ({ ev }) => {
+  const date = splitDate(ev.startDate);
+  const detailsLink = ev.link && ev.link !== ev.ticketLink ? ev.link : null;
 
-const dateParts = (iso) => {
-  const d = new Date(`${iso}T00:00:00`);
-  return {
-    day: d.toLocaleDateString('en-GB', { day: 'numeric' }),
-    month: d.toLocaleDateString('en-GB', { month: 'short' }),
-    year: d.getFullYear(),
-    isPast: d < new Date(new Date().toDateString()),
-  };
+  return (
+    <li className="event-card">
+      <div className="event-card__media">
+        <img src={ev.image || FALLBACK_IMAGE} alt="" loading="lazy" onError={handleImageError} />
+        {date && (
+          <span className="event-card__date">
+            <span className="event-card__day">{date.day}</span>
+            <span className="event-card__month">{date.month}</span>
+          </span>
+        )}
+        {ev.price && <span className="event-card__price">{ev.price}</span>}
+      </div>
+
+      <div className="event-card__body">
+        <h3 className="event-card__title">{ev.title}</h3>
+        {ev.when && <p className="event-card__when">{ev.when}</p>}
+
+        {(ev.venue || ev.address) && (
+          <div className="event-card__where">
+            {ev.venue && (
+              <p className="event-card__venue">
+                {ev.venue}
+                {ev.rating && <span className="event-card__rating" aria-label={`Rated ${ev.rating} out of 5`}>★ {ev.rating}</span>}
+              </p>
+            )}
+            {ev.address && <p className="event-card__address">{ev.address}</p>}
+          </div>
+        )}
+
+        {ev.description && <p className="event-card__desc">{ev.description}</p>}
+
+        {(ev.ticketLink || detailsLink) && (
+          <div className="event-card__actions">
+            {ev.ticketLink && (
+              <a href={ev.ticketLink} target="_blank" rel="noopener noreferrer" className="event-btn event-btn--primary">
+                Get tickets{ev.ticketSource ? ` on ${ev.ticketSource}` : ''}
+              </a>
+            )}
+            {detailsLink && (
+              <a href={detailsLink} target="_blank" rel="noopener noreferrer" className="event-btn">
+                Event details
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+    </li>
+  );
+};
+
+EventCard.propTypes = {
+  ev: PropTypes.shape({
+    title: PropTypes.string.isRequired,
+    startDate: PropTypes.string,
+    when: PropTypes.string,
+    venue: PropTypes.string,
+    rating: PropTypes.number,
+    address: PropTypes.string,
+    description: PropTypes.string,
+    image: PropTypes.string,
+    link: PropTypes.string,
+    ticketLink: PropTypes.string,
+    ticketSource: PropTypes.string,
+    price: PropTypes.string,
+  }).isRequired,
 };
 
 const Events = () => {
-  const [events, setEvents] = useState(() => sortByDate(fallback.results.map(toEvent)));
-  const [isLive, setIsLive] = useState(false);
+  const [events, setEvents] = useState([]);
+  const [status, setStatus] = useState('loading'); // loading | ready | error
 
   useEffect(() => {
     const controller = new AbortController();
     fetch(API_URL, { signal: controller.signal })
       .then((res) => (res.ok ? res.json() : Promise.reject(new Error(res.statusText))))
       .then((data) => {
-        if (data.results?.length) {
-          setEvents(sortByDate(data.results.map(toEvent)));
-          setIsLive(true);
-        }
+        setEvents(data.events || []);
+        setStatus('ready');
       })
-      .catch(() => {}); // keep the bundled snapshot
+      .catch((err) => {
+        if (err.name !== 'AbortError') setStatus('error');
+      });
     return () => controller.abort();
   }, []);
 
+  if (status === 'error' || (status === 'ready' && events.length === 0)) {
+    return (
+      <div className="events">
+        <div className="events__empty">
+          <p>Upcoming events couldn&apos;t be loaded right now.</p>
+          <a href={CALENDAR_URL} target="_blank" rel="noopener noreferrer" className="event-btn event-btn--primary">
+            See the Visit Qatar events calendar
+          </a>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="events">
-      <ul className="events__list">
-        {events.map((ev) => {
-          const d = ev.date ? dateParts(ev.date) : null;
-          return (
-            <li key={ev.id} className="event-card">
-              <div className="event-card__media">
-                {ev.image ? (
-                  <img src={ev.image} alt="" loading="lazy" onError={handleImageError} />
-                ) : (
-                  <div className="event-card__placeholder" aria-hidden="true" />
-                )}
-                {d && (
-                  <time className="event-card__date" dateTime={ev.date}>
-                    <span className="event-card__day">{d.day}</span>
-                    <span>{d.month} {d.year}</span>
-                  </time>
-                )}
-              </div>
-              <div className="event-card__body">
-                <p className="event-card__type">
-                  {ev.type}
-                  {d?.isPast && <span className="event-card__past">Past event</span>}
-                </p>
-                <h3 className="event-card__title">{ev.title}</h3>
-                {ev.subtitle && <p className="event-card__subtitle">{ev.subtitle}</p>}
-                {ev.description && <p className="event-card__desc">{ev.description}</p>}
-                <div className="event-card__foot">
-                  {ev.location && <span className="event-card__place">{ev.location}</span>}
-                  {ev.link && (
-                    <a href={ev.link} target="_blank" rel="noopener noreferrer" className="event-card__link">
-                      Read more
-                    </a>
-                  )}
-                </div>
-              </div>
-            </li>
-          );
-        })}
+      <ul className="events__list" aria-busy={status === 'loading'}>
+        {status === 'loading'
+          ? [0, 1, 2].map((i) => <SkeletonCard key={i} />)
+          : events.map((ev) => <EventCard key={ev.id} ev={ev} />)}
       </ul>
-      <p className="events__source">
-        Source:{' '}
-        <a href="https://www.data.gov.qa/explore/dataset/event-and-webinars/" target="_blank" rel="noopener noreferrer">
-          Qatar Open Data portal
-        </a>
-        {!isLive && ' (saved copy)'}
-      </p>
+      {status === 'ready' && <p className="events__source">Listings from Google Events</p>}
     </div>
   );
 };
