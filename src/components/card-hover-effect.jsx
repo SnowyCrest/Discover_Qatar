@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import "./card-hover-effect.css";
+import { FALLBACK_IMAGE } from "../lib/images";
 const Card = ({
   imageUrl = "https://example.com/new-image.jpg",
 }) => {
@@ -7,6 +8,7 @@ const Card = ({
   const glowRef = useRef(null);
   const [imageDimensions, setImageDimensions] = useState({ width: 300, height: 400 });
   const [imageOrientation, setImageOrientation] = useState("portrait"); // Default to portrait
+  const [src, setSrc] = useState(imageUrl);
   let bounds = null;
 
   // Function to load the image and determine its dimensions
@@ -21,6 +23,7 @@ const Card = ({
       });
       setImageOrientation(isLandscape ? "landscape" : "portrait");
     };
+    img.onerror = () => setSrc(FALLBACK_IMAGE);
   };
 
   const rotateToMouse = (e) => {
@@ -56,6 +59,7 @@ const Card = ({
   };
 
   useEffect(() => {
+    setSrc(imageUrl);
     loadImage();
 
     const handleMouseEnter = () => {
@@ -84,7 +88,7 @@ const Card = ({
 
   // Adjust card styles based on the image orientation and dimensions
   const cardStyle = {
-    backgroundImage: `url(${imageUrl})`,
+    backgroundImage: `url(${src})`,
     backgroundSize: "cover", 
     backgroundPosition: "center",
     width: "100%", // Changed to be responsive

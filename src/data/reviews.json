@@ -1,0 +1,134 @@
+{
+  "landmarks": [
+    "Museum of Islamic Art",
+    "Souq Waqif",
+    "Katara Cultural Village",
+    "The Pearl-Qatar",
+    "National Museum of Qatar",
+    "Qatar National Library",
+    "Msheireb Downtown",
+    "Lusail City",
+    "Old Doha Port",
+    "Al Zubarah Fort",
+    "Dukhan Beach",
+    "Al Kharsaah Solar Park",
+    "Hamad International Airport"
+  ],
+  "reviews": [
+    {
+      "id": "r1",
+      "author": "Maya L.",
+      "landmark": "Museum of Islamic Art",
+      "rating": 5,
+      "date": "2026-11-22",
+      "text": "Go late in the afternoon and walk out to the park side once you're done inside. The view of the West Bay towers across the water at sunset is the best free view in Doha. The ceramics gallery on the second floor was my favourite part of the collection.",
+      "images": [
+        "https://upload.wikimedia.org/wikipedia/commons/d/d5/Fisherman_on_the_Doha_Corniche_next_to_the_Islamic_Museum.jpg",
+        "https://upload.wikimedia.org/wikipedia/en/1/14/Doha_skyline_from_the_Museum_of_Islamic_Art%2C_Doha%2C_Qatar.jpg"
+      ],
+      "comments": [
+        { "id": "c1", "author": "Omar", "date": "2026-11-23", "text": "The café downstairs is worth a stop too." },
+        { "id": "c2", "author": "Priya", "date": "2026-11-25", "text": "Is it free to get in?" },
+        { "id": "c3", "author": "Maya L.", "date": "2026-11-25", "text": "Free for residents, around 50 QR for visitors when I went." }
+      ]
+    },
+    {
+      "id": "r2",
+      "author": "Daniel K.",
+      "landmark": "Souq Waqif",
+      "rating": 5,
+      "date": "2026-11-18",
+      "text": "Spent a whole evening here and still didn't see everything. The spice lanes are the highlight, and the falcon souq next door is something you won't see anywhere else. Bargain politely and have some cash on you for the smaller stalls.",
+      "images": [
+        "https://kuluqatar.com/storage/images/blog/things-to-do-in-souq-waqif.jpg"
+      ],
+      "comments": [
+        { "id": "c4", "author": "Lina", "date": "2026-11-19", "text": "Try the karak at the tea stalls near the main entrance." }
+      ]
+    },
+    {
+      "id": "r3",
+      "author": "Fatima A.",
+      "landmark": "Katara Cultural Village",
+      "rating": 4,
+      "date": "2026-11-09",
+      "text": "Lovely place for a slow walk. The amphitheatre and the pigeon towers make great photos. It gets busy on Friday evenings, so weekday afternoons are calmer. Lots of restaurants by the beach, though prices are on the high side.",
+      "images": [
+        "https://visitqatar.com/adobe/dynamicmedia/deliver/dm-aid--9011dc3d-1cfa-4e75-b71d-5179b76430a5/katara-cultural-village-140.jpg?quality=75&preferwebp=true"
+      ],
+      "comments": []
+    },
+    {
+      "id": "r4",
+      "author": "Arjun S.",
+      "landmark": "National Museum of Qatar",
+      "rating": 5,
+      "date": "2026-10-30",
+      "text": "The building alone is worth the trip, it really does look like a desert rose from every angle. Inside, the galleries tell Qatar's story from the earliest settlements to today with huge projections. Give yourself at least three hours.",
+      "images": [
+        "https://media.cnn.com/api/v1/images/stellar/prod/190328105124-national-museum-qatar-10.jpg?q=w_2255,h_1501,x_0,y_0,c_fill"
+      ],
+      "comments": [
+        { "id": "c5", "author": "Sara", "date": "2026-11-02", "text": "Agree on three hours. We rushed it in two and regretted it." }
+      ]
+    },
+    {
+      "id": "r5",
+      "author": "Hessa M.",
+      "landmark": "Al Zubarah Fort",
+      "rating": 4,
+      "date": "2026-10-21",
+      "text": "About an hour and a half north of Doha, and the drive is part of the experience. The fort is small but the exhibits explain the old pearling town well. Bring water and a hat, there's very little shade around the archaeological site.",
+      "images": [
+        "https://upload.wikimedia.org/wikipedia/commons/7/79/Zubara_Fort.jpg"
+      ],
+      "comments": []
+    },
+    {
+      "id": "r6",
+      "author": "Tom R.",
+      "landmark": "The Pearl-Qatar",
+      "rating": 3,
+      "date": "2026-10-12",
+      "text": "Nice for a stroll around the marina and Qanat Quartier is very colourful. Beyond that it's mostly shops and cafés, so it depends what you're after. Parking was easy on a weekday morning.",
+      "images": [
+        "https://visitqatar.com/adobe/dynamicmedia/deliver/dm-aid--7744fe20-d8e3-4a80-9747-94f114a98834/pearl-min-1.jpg?width=1920&preferwebp=true"
+      ],
+      "comments": [
+        { "id": "c6", "author": "Noor", "date": "2026-10-14", "text": "Qanat Quartier at golden hour is the move." }
+      ]
+    },
+    {
+      "id": "r7",
+      "author": "Elena V.",
+      "landmark": "Qatar National Library",
+      "rating": 5,
+      "date": "2026-09-28",
+      "text": "One giant open room full of books, it feels more like a museum than a library. The heritage library sunk into the floor has old maps and manuscripts on display. Quiet, cool and free.",
+      "images": [],
+      "comments": []
+    },
+    {
+      "id": "r8",
+      "author": "Khalid H.",
+      "landmark": "Old Doha Port",
+      "rating": 4,
+      "date": "2026-09-15",
+      "text": "The Mina District's painted houses are fun to wander through, and you can watch the cruise ships come in. Good spot for brunch near the water. Still a few areas under construction when we visited.",
+      "images": [
+        "https://i0.wp.com/974qa.net/wp-content/uploads/2024/08/minda-district-qatar-old-doha-port-doha.jpg?resize=1024%2C512"
+      ],
+      "comments": []
+    },
+    {
+      "id": "r9",
+      "author": "Grace O.",
+      "landmark": "Msheireb Downtown",
+      "rating": 4,
+      "date": "2026-09-02",
+      "text": "A really pleasant surprise. The tram loop is free and the four heritage house museums are well done, especially the one about the pearl-diving era. Easy to combine with Souq Waqif, it's a short walk away.",
+      "images": [],
+      "comments": []
+    }
+  ]
+}
