@@ -12,7 +12,7 @@ Built by Anas Timeridjine (SnowyCrest) and Ashish Dhakal (found-sec).
 2. 🗺 An interactive map with markers giving info about Qatar's special places
 3. ⛅ A weather widget displaying Qatar's weather forecast
 4. ❔ Multiple quizzes with timers and score functionality for users to test their knowledge on Qatar
-5. 📄 Reviews page where users can share their experience in Qatar and discuss with other users.
+5. 📄 Reviews page where users can read and share experiences of Qatar's landmarks and comment on them. Sample reviews live in `src/data/reviews.json`; new reviews and comments are saved in the visitor's browser.
 
 <table>
   <tr>
@@ -42,7 +42,6 @@ Built by Anas Timeridjine (SnowyCrest) and Ashish Dhakal (found-sec).
 <img align="left" alt="CSS" width="32px" style="padding-right:10px;" src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/css3/css3-plain.svg" />
 <img align="left" alt="React" width="32px" style="padding-right:10px;" src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/react/react-original.svg" />
 <img align="left" alt="Vitejs" width="32px" style="padding-right:10px;" src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/vitejs/vitejs-original.svg" />
-<img align="left" alt="Supabase" width="32px" style="padding-right:10px;" src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/supabase/supabase-original.svg" />
 <img align="left" alt="Framer Motion" width="32px" style="padding-right:10px;" src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/framermotion/framermotion-original.svg" />
 <img align="left" alt="Vercel" width="32px" style="padding-right:10px;" src="https://cdn.jsdelivr.net/gh/devicons/devicon/icons/vercel/vercel-original.svg" />
 <img align="left" alt="Mapbox GL" width="32px" style="padding-right:10px;" src="https://github.com/user-attachments/assets/5e49819c-8a9d-41a4-8d16-2c52e9d0142d" />
@@ -65,7 +64,7 @@ Built by Anas Timeridjine (SnowyCrest) and Ashish Dhakal (found-sec).
     ```
 
 3. **Set up environment variables**:
-    Replace all of the "YOUR_TOKEN_HERE" texts with your Openweather, Mapbox GL, and Supabase Keys and URLs.
+    Copy `example.env` to `.env` and add your OpenWeather and Mapbox GL keys.
 
 4. **Run the development server**:
     ```bash
