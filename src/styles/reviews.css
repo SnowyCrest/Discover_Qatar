@@ -322,6 +322,16 @@
   transition: border-color 0.2s ease;
 }
 
+.rv-card--skeleton {
+  height: 320px;
+  background: linear-gradient(100deg, var(--rv-sand) 40%, #fff 50%, var(--rv-sand) 60%) 0 0 / 200% 100%;
+  animation: rv-shimmer 1.4s linear infinite;
+}
+
+@keyframes rv-shimmer {
+  to { background-position: -200% 0; }
+}
+
 .rv-card:hover {
   border-color: var(--rv-maroon);
 }
@@ -870,7 +880,8 @@
 @media (prefers-reduced-motion: reduce) {
   .rv-overlay,
   .rv-panel,
-  .rv-gallery img {
+  .rv-gallery img,
+  .rv-card--skeleton {
     animation: none !important;
   }
 }

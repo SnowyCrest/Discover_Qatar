@@ -4,10 +4,11 @@ import { motion } from 'framer-motion';
 import { useInView } from 'framer-motion';
 import '../../src/index.css';
 import CubeSlider from '../components/CubeSlider';
-import Newsfeed from '../components/Newsfeed';
+import Events from '../components/Events';
 import Card from "../components/card-hover-effect";
 import AbstractVectors from '../components/AbstractVectors';
 import Footer from '../components/Footer';
+import '../styles/home.css';
 
 const FadeInWhenVisible = ({ children }) => {
   const ref = React.useRef(null);
@@ -31,7 +32,7 @@ const Homepage = ({ onMapClick, onQuizClick, onFeedbackClick }) => {
     "https://visitqatar.com/adobe/dynamicmedia/deliver/dm-aid--9011dc3d-1cfa-4e75-b71d-5179b76430a5/katara-cultural-village-140.jpg?quality=75&preferwebp=true",
     "https://a.travel-assets.com/findyours-php/viewfinder/images/res70/555000/555257-qatar.jpg",
     "https://upload.wikimedia.org/wikipedia/commons/7/79/Zubara_Fort.jpg",
-    "https://www.msheireb.com/wp-content/uploads/2023/07/Sustainabiliy-scaled.jpg",
+    "https://www.nedapidentification.com/wp-content/uploads/2023/01/Msheireb-Downtown-Doha-scaled-1.jpg",
     "https://upload.wikimedia.org/wikipedia/commons/d/d5/Fisherman_on_the_Doha_Corniche_next_to_the_Islamic_Museum.jpg"
   ];
 
@@ -50,18 +51,38 @@ const Homepage = ({ onMapClick, onQuizClick, onFeedbackClick }) => {
       layers.push(layer);
     }
 
-    layers[0].style.backgroundImage = `url(${images[currentIndex]})`;
-    layers[0].classList.add("active");
+    // Preload every photo and only rotate through the ones that actually load.
+    const loaded = images.map(() => null);
+    images.forEach((src, i) => {
+      const img = new Image();
+      img.onload = () => {
+        loaded[i] = true;
+        if (!layers[0].style.backgroundImage && !layers[1].style.backgroundImage) {
+          layers[0].style.backgroundImage = `url(${src})`;
+          layers[0].classList.add("active");
+          currentIndex = i;
+        }
+      };
+      img.onerror = () => { loaded[i] = false; };
+      img.src = src;
+    });
 
+    let activeLayer = 0;
     function changeBackgroundImage() {
-      const nextIndex = (currentIndex + 1) % images.length;
-      const currentLayer = layers[currentIndex % 2];
-      const nextLayer = layers[nextIndex % 2];
+      let nextIndex = currentIndex;
+      for (let step = 1; step <= images.length; step++) {
+        const candidate = (currentIndex + step) % images.length;
+        if (loaded[candidate]) { nextIndex = candidate; break; }
+      }
+      if (nextIndex === currentIndex) return;
+      const currentLayer = layers[activeLayer];
+      const nextLayer = layers[1 - activeLayer];
 
       nextLayer.style.backgroundImage = `url(${images[nextIndex]})`;
       nextLayer.classList.add("active");
       currentLayer.classList.remove("active");
-      
+
+      activeLayer = 1 - activeLayer;
       currentIndex = nextIndex;
     }
 
@@ -141,7 +162,7 @@ const Homepage = ({ onMapClick, onQuizClick, onFeedbackClick }) => {
   };
 
   return (
-    <div className="page-container">
+    <div className="page-container home">
       <section className="hero">
         <header id="header">
           <a id="logo" href="#">An&Aa</a>
@@ -154,7 +175,7 @@ const Homepage = ({ onMapClick, onQuizClick, onFeedbackClick }) => {
         </header>
         <header className="hero-header">
           <h1 className="hero-title"> Discover 
-            Qatar's&nbsp;<span className="typewriter"></span>
+            Qatar's <span className="typewriter"></span>
           </h1>
         </header>
         
@@ -182,118 +203,48 @@ const Homepage = ({ onMapClick, onQuizClick, onFeedbackClick }) => {
         </footer>
       </section>
       <AbstractVectors />
-      <article>
+      <article className="home-article">
         <FadeInWhenVisible>
-          <h1 style={{ 
-            color: '#000000', 
-            fontSize: '4rem',
-            textAlign: 'center', 
-            margin: '0rem 0 5rem 0' 
-          }}>About Qatar</h1>
+          <h1 className="home-title">About Qatar</h1>
         </FadeInWhenVisible>
 
-        <FadeInWhenVisible>
-          <div style={{ 
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))',
-            gap: '3rem',
-            padding: '2rem',
-            maxWidth: '1400px',
-            margin: '0 auto',
-            alignItems: 'start' // changed from stretch
-          }}>
-            <div style={{ 
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              gap: '1rem',
-              minHeight: '300px' // added minimum height
-            }}>
-              <p style={{ 
-                color: '#575654',
-                fontSize: 'clamp(1rem, 2vw, 1.5rem)', 
-                fontWeight: 'normal',
-                lineHeight: '1.5',
-              }}>
-                Qatar is a young destination with a rich heritage, that will leave you wanting more. It's where the desert sands meet the ocean and where ancient traditions, and modern wonders live side by side.
-              </p>
+        <div className="about">
+          <FadeInWhenVisible>
+            <div className="about-row">
+              <div className="about-text">
+                <p>
+                  Qatar is a young destination with a rich heritage, that will leave you wanting more. It's where the desert sands meet the ocean and where ancient traditions, and modern wonders live side by side.
+                </p>
+              </div>
+              <div className="about-media">
+                <Card imageUrl="https://visitqatar.com/adobe/dynamicmedia/deliver/dm-aid--7744fe20-d8e3-4a80-9747-94f114a98834/pearl-min-1.jpg?width=1920&preferwebp=true" />
+              </div>
             </div>
+          </FadeInWhenVisible>
 
-            <div style={{ 
-              aspectRatio: '4/3',
-              minHeight: '300px',
-              height: '100%', // added to maintain consistent height
-              position: 'relative' // added for better positioning
-            }}>
-              <Card imageUrl="https://visitqatar.com/adobe/dynamicmedia/deliver/dm-aid--7744fe20-d8e3-4a80-9747-94f114a98834/pearl-min-1.jpg?width=1920&preferwebp=true" />
+          <FadeInWhenVisible>
+            <div className="about-row about-row--media-first">
+              <div className="about-media">
+                <Card imageUrl="https://visitqatar.com/adobe/dynamicmedia/deliver/dm-aid--edf9012a-8ec5-48ed-b5de-b0f754d1fd90/souq-waqif-al-wakrah-13.jpg?preferwebp=true&quality=75" />
+              </div>
+              <div className="about-text">
+                <p>
+                  Qatar – pronounced 'kuh-TAR' – is located on the Arabian Peninsula, jutting into the Arabian Gulf. The first evidence of human settlement dates to the 6th millennium BCE. For centuries, Qatar was largely populated by Bedouin tribes and a few fishing villages, shaped by the rule of Arab tribes, Portuguese explorers, Ottoman leaders and the esteemed al-Thani family, whose leadership has significantly influenced the nation's heritage. Qatar's destiny changed when oil was first discovered in the Dukhan Field in 1940, transforming its economy from pearling, fishing and trade to one of the wealthiest nations in the world.
+                </p>
+              </div>
             </div>
+          </FadeInWhenVisible>
+        </div>
+
+        <FadeInWhenVisible>
+          <div className="home-intro">
+            <h2>What's happening in Qatar</h2>
+            <p>Events and workshops listed on Qatar's national open data portal.</p>
           </div>
         </FadeInWhenVisible>
 
         <FadeInWhenVisible>
-          <div style={{ 
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fit, minmax(300px, 1fr))', 
-            gap: '2rem',
-            padding: '-0.5rem',
-            maxWidth: '1400px',
-            margin: '0 auto',
-            alignItems: 'start' // changed from stretch
-          }}>
-            <div style={{ 
-              aspectRatio: '4/3',
-              minHeight: '400px',
-              height: '80%', // added to maintain consistent height
-              position: 'relative' // added for better positioning
-            }}>
-              <Card imageUrl="https://visitqatar.com/adobe/dynamicmedia/deliver/dm-aid--edf9012a-8ec5-48ed-b5de-b0f754d1fd90/souq-waqif-al-wakrah-13.jpg?preferwebp=true&quality=75" />
-            </div>
-            
-            <div style={{ 
-              display: 'flex',
-              flexDirection: 'column',
-              justifyContent: 'center',
-              gap: '1rem',
-              minHeight: '300px' // added minimum height
-            }}>
-              <p style={{ 
-                color: '#575654',
-                fontSize: 'clamp(1rem, 2vw, 1.5rem)',
-                fontWeight: 'normal',
-                lineHeight: '1.5',
-              }}>
-                Qatar – pronounced 'kuh-TAR' – is located on the Arabian Peninsula, jutting into the Arabian Gulf. The first evidence of human settlement dates to the 6th millennium BCE. For centuries, Qatar was largely populated by Bedouin tribes and a few fishing villages, shaped by the rule of Arab tribes, Portuguese explorers, Ottoman leaders and the esteemed al-Thani family, whose leadership has significantly influenced the nation's heritage. Qatar's destiny changed when oil was first discovered in the Dukhan Field in 1940, transforming its economy from pearling, fishing and trade to one of the wealthiest nations in the world.
-              </p>
-            </div>
-          </div>
-        </FadeInWhenVisible>
-
-        <FadeInWhenVisible>
-          <h2 style={{ 
-            color: '#000000', 
-            textAlign: 'center', 
-            margin: '6rem 0 0.5rem 0' 
-          }}> 
-            What's happening in Qatar 
-          </h2>
-          <div style={{ 
-            display: 'flex', 
-            alignItems: 'center', 
-            justifyContent: 'center', 
-            margin: '2rem 0' 
-          }}>
-            <p style={{ 
-              color: '#000000',
-              textAlign: 'center', 
-              margin: '0 20px' 
-            }}>
-              Stay updated with the latest events and news of Qatar.
-            </p>
-          </div>
-        </FadeInWhenVisible>
-
-        <FadeInWhenVisible>
-          <Newsfeed />
+          <Events />
         </FadeInWhenVisible>
 
         <FadeInWhenVisible>

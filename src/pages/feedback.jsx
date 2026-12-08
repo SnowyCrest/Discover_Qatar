@@ -1,41 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { createPortal } from "react-dom"
 import PropTypes from "prop-types"
-import seed from "../data/reviews.json"
+import { reviewsApi, localReviewsApi, landmarks, isRemote } from "../lib/reviewsApi"
+import { handleImageError } from "../lib/images"
 import "../styles/reviews.css"
 
-// Reviews come from src/data/reviews.json. Anything a visitor adds (reviews or
-// comments) is kept in this browser's localStorage, so it survives a reload but
-// is not shared with other visitors.
-const STORAGE_KEY = "dq-reviews-v1"
+// Reviews load from Supabase when it's configured, otherwise from
+// src/data/reviews.json (see src/lib/reviewsApi.js).
 const MAX_IMAGES = 4
-
-const loadLocal = () => {
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY)
-    const parsed = raw ? JSON.parse(raw) : null
-    return { reviews: parsed?.reviews ?? [], comments: parsed?.comments ?? {} }
-  } catch {
-    return { reviews: [], comments: {} }
-  }
-}
-
-const saveLocal = (data) => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(data))
-    return true
-  } catch {
-    return false // storage full or blocked: keep the change in memory only
-  }
-}
 
 const formatDate = (iso) =>
   new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" })
 
-const today = () => new Date().toISOString().slice(0, 10)
-const newId = (prefix) => `${prefix}${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`
-
-// Shrink uploads before storing them so a few photos fit in localStorage.
+// Shrink photos before upload: faster on mobile data and kinder to storage.
 const resizeImage = (file, maxSide = 1000) =>
   new Promise((resolve, reject) => {
     const reader = new FileReader()
@@ -146,7 +123,7 @@ const ReviewCard = ({ review, onOpen }) => (
         src={review.images[0]}
         alt=""
         loading="lazy"
-        onError={(e) => (e.currentTarget.style.display = "none")}
+        onError={handleImageError}
       />
     )}
     <div className="rv-card__body">
@@ -174,20 +151,30 @@ const ReviewDrawer = ({ review, onClose, onAddComment }) => {
   const [index, setIndex] = useState(0)
   const [name, setName] = useState("")
   const [text, setText] = useState("")
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState("")
   const count = review.images.length
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
-    if (!text.trim()) return
-    onAddComment(review.id, { author: name.trim() || "Guest", text: text.trim() })
-    setText("")
+    if (!text.trim() || busy) return
+    setBusy(true)
+    setError("")
+    try {
+      await onAddComment(review.id, { author: name.trim() || "Guest", text: text.trim() })
+      setText("")
+    } catch (err) {
+      setError(err.message || "Your comment couldn't be posted. Try again.")
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
     <Overlay label={`${review.landmark} review`} onClose={onClose} variant="drawer">
       {count > 0 && (
         <div className="rv-gallery">
-          <img key={index} src={review.images[index]} alt={`Photo ${index + 1} of ${count} from ${review.landmark}`} onError={(e) => (e.currentTarget.style.visibility = "hidden")} />
+          <img key={index} src={review.images[index]} alt={`Photo ${index + 1} of ${count} from ${review.landmark}`} onError={handleImageError} />
           {count > 1 && (
             <>
               <button type="button" className="rv-gallery__nav rv-gallery__nav--prev" aria-label="Previous photo" onClick={() => setIndex((index - 1 + count) % count)}>
@@ -233,7 +220,10 @@ const ReviewDrawer = ({ review, onClose, onAddComment }) => {
             <input id="rv-comment-name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Your name (optional)" maxLength={40} />
             <label className="rv-visually-hidden" htmlFor="rv-comment-text">Comment</label>
             <textarea id="rv-comment-text" value={text} onChange={(e) => setText(e.target.value)} placeholder="Add a comment" rows={3} maxLength={500} />
-            <button type="submit" className="rv-btn rv-btn--primary" disabled={!text.trim()}>Post comment</button>
+            {error && <p className="rv-form__error" role="alert">{error}</p>}
+            <button type="submit" className="rv-btn rv-btn--primary" disabled={!text.trim() || busy}>
+              {busy ? "Posting..." : "Post comment"}
+            </button>
           </form>
         </section>
       </div>
@@ -253,6 +243,7 @@ const ReviewForm = ({ landmarks, onClose, onSubmit }) => {
   const [text, setText] = useState("")
   const [images, setImages] = useState([])
   const [error, setError] = useState("")
+  const [busy, setBusy] = useState(false)
 
   const addImages = async (e) => {
     const files = Array.from(e.target.files || []).slice(0, MAX_IMAGES - images.length)
@@ -265,12 +256,20 @@ const ReviewForm = ({ landmarks, onClose, onSubmit }) => {
     }
   }
 
-  const submit = (e) => {
+  const submit = async (e) => {
     e.preventDefault()
+    if (busy) return
     if (!rating) return setError("Choose a star rating.")
     if (!landmark) return setError("Choose the place you visited.")
     if (text.trim().length < 20) return setError("Write at least 20 characters so others get a feel for the place.")
-    onSubmit({ rating, landmark, author: author.trim() || "Guest", text: text.trim(), images })
+    setBusy(true)
+    setError("")
+    try {
+      await onSubmit({ rating, landmark, author: author.trim() || "Guest", text: text.trim(), images })
+    } catch (err) {
+      setError(err.message || "Your review couldn't be posted. Try again.")
+      setBusy(false)
+    }
   }
 
   return (
@@ -325,7 +324,9 @@ const ReviewForm = ({ landmarks, onClose, onSubmit }) => {
 
         <div className="rv-form__actions">
           <button type="button" className="rv-btn rv-btn--ghost" onClick={onClose}>Cancel</button>
-          <button type="submit" className="rv-btn rv-btn--primary">Post review</button>
+          <button type="submit" className="rv-btn rv-btn--primary" disabled={busy}>
+            {busy ? "Posting..." : "Post review"}
+          </button>
         </div>
       </form>
     </Overlay>
@@ -338,24 +339,32 @@ ReviewForm.propTypes = {
 }
 
 const Reviews = ({ onBackClick }) => {
-  const [local, setLocal] = useState(loadLocal)
+  const [reviews, setReviews] = useState([])
+  const [status, setStatus] = useState("loading") // loading | ready
+  const [api, setApi] = useState(() => reviewsApi)
   const [filter, setFilter] = useState("all")
   const [sort, setSort] = useState("newest")
   const [openId, setOpenId] = useState(null)
   const [isWriting, setIsWriting] = useState(false)
   const [notice, setNotice] = useState("")
 
-  const update = (next) => {
-    setLocal(next)
-    if (!saveLocal(next)) setNotice("Your browser storage is full, so this will disappear when you reload.")
-  }
-
-  const reviews = useMemo(() => {
-    return [...local.reviews, ...seed.reviews].map((r) => ({
-      ...r,
-      comments: [...r.comments, ...(local.comments[r.id] ?? [])],
-    }))
-  }, [local])
+  useEffect(() => {
+    let cancelled = false
+    reviewsApi
+      .list()
+      .catch(async () => {
+        // Database unreachable or not set up yet: show the sample reviews instead.
+        if (isRemote) setNotice("Live reviews couldn't be loaded, so you're seeing sample reviews. Anything you post now is saved in this browser only.")
+        setApi(() => localReviewsApi)
+        return localReviewsApi.list()
+      })
+      .then((list) => {
+        if (cancelled) return
+        setReviews(list)
+        setStatus("ready")
+      })
+    return () => { cancelled = true }
+  }, [])
 
   const visible = useMemo(() => {
     const list = filter === "all" ? reviews : reviews.filter((r) => r.landmark === filter)
@@ -365,24 +374,23 @@ const Reviews = ({ onBackClick }) => {
   }, [reviews, filter, sort])
 
   const average = reviews.length ? reviews.reduce((s, r) => s + r.rating, 0) / reviews.length : 0
-  const reviewed = seed.landmarks.filter((l) => reviews.some((r) => r.landmark === l))
+  const reviewed = landmarks.filter((l) => reviews.some((r) => r.landmark === l))
   const openReview = reviews.find((r) => r.id === openId)
 
-  const addReview = (data) => {
-    const review = { id: newId("u"), date: today(), comments: [], ...data }
-    update({ ...local, reviews: [review, ...local.reviews] })
+  const addReview = async (data) => {
+    const review = await api.addReview(data)
+    setReviews((prev) => [review, ...prev])
     setIsWriting(false)
     setFilter("all")
     setSort("newest")
     setOpenId(review.id)
   }
 
-  const addComment = (reviewId, data) => {
-    const comment = { id: newId("c"), date: today(), ...data }
-    update({
-      ...local,
-      comments: { ...local.comments, [reviewId]: [...(local.comments[reviewId] ?? []), comment] },
-    })
+  const addComment = async (reviewId, data) => {
+    const comment = await api.addComment(reviewId, data)
+    setReviews((prev) =>
+      prev.map((r) => (r.id === reviewId ? { ...r, comments: [...r.comments, comment] } : r))
+    )
   }
 
   return (
@@ -397,9 +405,17 @@ const Reviews = ({ onBackClick }) => {
             <div>
               <h1>Visitor reviews</h1>
               <p className="rv-hero__summary">
-                <span className="rv-hero__score">{average.toFixed(1)}</span>
-                <Stars value={Math.round(average)} />
-                <span>from {reviews.length} reviews of {reviewed.length} places in Qatar</span>
+                {status === "loading" ? (
+                  <span>Loading reviews...</span>
+                ) : reviews.length === 0 ? (
+                  <span>No reviews yet. Yours could be the first.</span>
+                ) : (
+                  <>
+                    <span className="rv-hero__score">{average.toFixed(1)}</span>
+                    <Stars value={Math.round(average)} />
+                    <span>from {reviews.length} review{reviews.length > 1 ? "s" : ""} of {reviewed.length} place{reviewed.length > 1 ? "s" : ""} in Qatar</span>
+                  </>
+                )}
               </p>
             </div>
             <button type="button" className="rv-btn rv-btn--light" onClick={() => setIsWriting(true)}>
@@ -428,9 +444,13 @@ const Reviews = ({ onBackClick }) => {
 
         {notice && <p className="rv-notice" role="status">{notice}</p>}
 
-        {visible.length === 0 ? (
+        {status === "loading" ? (
+          <div className="rv-grid" aria-hidden="true">
+            {[0, 1, 2].map((i) => <div key={i} className="rv-card rv-card--skeleton" />)}
+          </div>
+        ) : visible.length === 0 ? (
           <div className="rv-empty">
-            <p>No reviews for {filter} yet.</p>
+            <p>{filter === "all" ? "No reviews yet." : `No reviews for ${filter} yet.`}</p>
             <button type="button" className="rv-btn rv-btn--primary" onClick={() => setIsWriting(true)}>Be the first to review it</button>
           </div>
         ) : (
@@ -441,7 +461,7 @@ const Reviews = ({ onBackClick }) => {
       </main>
 
       {openReview && <ReviewDrawer key={openReview.id} review={openReview} onClose={() => setOpenId(null)} onAddComment={addComment} />}
-      {isWriting && <ReviewForm landmarks={seed.landmarks} onClose={() => setIsWriting(false)} onSubmit={addReview} />}
+      {isWriting && <ReviewForm landmarks={landmarks} onClose={() => setIsWriting(false)} onSubmit={addReview} />}
     </div>
   )
 }
